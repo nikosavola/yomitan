@@ -266,6 +266,18 @@ export class Backend {
             chrome.permissions.onRemoved.addListener(onPermissionsChanged);
         }
 
+        // These listeners can wake the service worker on a cold start, so they must be
+        // registered synchronously (before any await) to avoid dropping the first event.
+        if (isObjectNotArray(chrome.omnibox) && isObjectNotArray(chrome.omnibox.onInputEntered)) {
+            const onOmniboxInputEntered = this._onWebExtensionEventWrapper(this._onOmniboxInputEntered.bind(this));
+            chrome.omnibox.onInputEntered.addListener(onOmniboxInputEntered);
+        }
+
+        if (isObjectNotArray(chrome.contextMenus) && isObjectNotArray(chrome.contextMenus.onClicked)) {
+            const onContextMenuClicked = this._onWebExtensionEventWrapper(this._onContextMenuClicked.bind(this));
+            chrome.contextMenus.onClicked.addListener(onContextMenuClicked);
+        }
+
         chrome.runtime.onInstalled.addListener(this._onInstalled.bind(this));
     }
 
@@ -331,8 +343,6 @@ export class Backend {
             this._options = await this._optionsUtil.load();
 
             this._applyOptions('background');
-
-            this._attachOmniboxListener();
 
             const options = this._getProfileOptions({current: true}, false);
             if (options.general.showGuide) {
@@ -1552,11 +1562,6 @@ export class Backend {
                     title: 'Lookup in Yomitan',
                     contexts: ['selection'],
                 }, () => this._checkLastError(chrome.runtime.lastError));
-                chrome.contextMenus.onClicked.addListener((info) => {
-                    if (info.selectionText) {
-                        this._sendMessageAllTabsIgnoreResponse({action: 'frontendScanSelectedText'});
-                    }
-                });
             } else {
                 chrome.contextMenus.remove('yomitan_lookup', () => this._checkLastError(chrome.runtime.lastError));
             }
@@ -1565,17 +1570,21 @@ export class Backend {
         }
     }
 
-    /** */
-    _attachOmniboxListener() {
-        try {
-            if (!chrome.omnibox) { return; }
-            chrome.omnibox.onInputEntered.addListener((text) => {
-                const newURL = 'search.html?query=' + encodeURIComponent(text);
-                void chrome.tabs.create({url: newURL});
-            });
-        } catch (e) {
-            log.error(e);
+    /**
+     * @param {chrome.contextMenus.OnClickData} info
+     */
+    _onContextMenuClicked(info) {
+        if (info.selectionText) {
+            this._sendMessageAllTabsIgnoreResponse({action: 'frontendScanSelectedText'});
         }
+    }
+
+    /**
+     * @param {string} text
+     */
+    _onOmniboxInputEntered(text) {
+        const newURL = 'search.html?query=' + encodeURIComponent(text);
+        void chrome.tabs.create({url: newURL});
     }
 
     /**

@@ -285,19 +285,84 @@ export function getNextNode(node) {
  * @returns {boolean} `true` if any element node matches the selector, `false` otherwise.
  */
 export function anyNodeMatchesSelector(nodes, selector) {
+    return anyNodeMatchesSelectorCached(nodes, selector, null);
+}
+
+/**
+ * Checks whether a single node matches a selector, walking up its ancestor chain.
+ * This is the per-node test used by {@link anyNodeMatchesSelector}: the first
+ * element node encountered (the node itself or an ancestor) determines the result.
+ * @param {?Node} node The node to check.
+ * @param {string} selector The selector to test.
+ * @returns {boolean} `true` if the first element node in the ancestor chain matches the selector, `false` otherwise.
+ */
+export function nodeMatchesSelectorAny(node, selector) {
     const ELEMENT_NODE = Node.ELEMENT_NODE;
-    // This is a rather ugly way of getting the "node" variable to be a nullable
-    for (let node of /** @type {(?Node)[]} */ (nodes)) {
-        while (node !== null) {
-            if (node.nodeType !== ELEMENT_NODE) {
-                node = node.parentNode;
-                continue;
-            }
-            if (/** @type {HTMLElement} */ (node).matches(selector)) { return true; }
-            break;
+    while (node !== null) {
+        if (node.nodeType !== ELEMENT_NODE) {
+            node = node.parentNode;
+            continue;
         }
+        return /** @type {HTMLElement} */ (node).matches(selector);
     }
     return false;
+}
+
+/**
+ * Checks whether any node in a list of nodes matches a selector, optionally caching
+ * per-node results to avoid re-testing the same nodes across repeated calls.
+ * @param {Node[]} nodes The list of nodes to check.
+ * @param {string} selector The selector to test.
+ * @param {?Map<Node, boolean>} cache An optional cache mapping a node to its `nodeMatchesSelectorAny` result.
+ * @returns {boolean} `true` if any element node matches the selector, `false` otherwise.
+ */
+export function anyNodeMatchesSelectorCached(nodes, selector, cache) {
+    for (const node of nodes) {
+        let result = cache !== null ? cache.get(node) : void 0;
+        if (typeof result === 'undefined') {
+            result = nodeMatchesSelectorAny(node, selector);
+            if (cache !== null) { cache.set(node, result); }
+        }
+        if (result) { return true; }
+    }
+    return false;
+}
+
+/**
+ * Checks whether a single node matches a selector, walking up its ancestor chain.
+ * This is the per-node test used by {@link everyNodeMatchesSelector}: the node matches
+ * if it or any ancestor is an element matching the selector.
+ * @param {?Node} node The node to check.
+ * @param {string} selector The selector to test.
+ * @returns {boolean} `true` if the node or one of its ancestors matches the selector, `false` otherwise.
+ */
+export function nodeMatchesSelectorEvery(node, selector) {
+    const ELEMENT_NODE = Node.ELEMENT_NODE;
+    while (true) {
+        if (node === null) { return false; }
+        if (node.nodeType === ELEMENT_NODE && /** @type {HTMLElement} */ (node).matches(selector)) { return true; }
+        node = node.parentNode;
+    }
+}
+
+/**
+ * Checks whether every node in a list of nodes matches a selector, optionally caching
+ * per-node results to avoid re-testing the same nodes across repeated calls.
+ * @param {Node[]} nodes The list of nodes to check.
+ * @param {string} selector The selector to test.
+ * @param {?Map<Node, boolean>} cache An optional cache mapping a node to its `nodeMatchesSelectorEvery` result.
+ * @returns {boolean} `true` if every element node matches the selector, `false` otherwise.
+ */
+export function everyNodeMatchesSelectorCached(nodes, selector, cache) {
+    for (const node of nodes) {
+        let result = cache !== null ? cache.get(node) : void 0;
+        if (typeof result === 'undefined') {
+            result = nodeMatchesSelectorEvery(node, selector);
+            if (cache !== null) { cache.set(node, result); }
+        }
+        if (!result) { return false; }
+    }
+    return true;
 }
 
 /**
@@ -307,16 +372,7 @@ export function anyNodeMatchesSelector(nodes, selector) {
  * @returns {boolean} `true` if every element node matches the selector, `false` otherwise.
  */
 export function everyNodeMatchesSelector(nodes, selector) {
-    const ELEMENT_NODE = Node.ELEMENT_NODE;
-    // This is a rather ugly way of getting the "node" variable to be a nullable
-    for (let node of /** @type {(?Node)[]} */ (nodes)) {
-        while (true) {
-            if (node === null) { return false; }
-            if (node.nodeType === ELEMENT_NODE && /** @type {HTMLElement} */ (node).matches(selector)) { break; }
-            node = node.parentNode;
-        }
-    }
-    return true;
+    return everyNodeMatchesSelectorCached(nodes, selector, null);
 }
 
 /**

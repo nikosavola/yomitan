@@ -22,7 +22,7 @@ import {EventListenerCollection} from '../core/event-listener-collection.js';
 import {log} from '../core/log.js';
 import {safePerformance} from '../core/safe-performance.js';
 import {clone} from '../core/utilities.js';
-import {anyNodeMatchesSelector, everyNodeMatchesSelector, getActiveModifiers, getActiveModifiersAndButtons, isPointInSelection} from '../dom/document-util.js';
+import {anyNodeMatchesSelectorCached, everyNodeMatchesSelectorCached, getActiveModifiers, getActiveModifiersAndButtons, isPointInSelection} from '../dom/document-util.js';
 import {TextSourceElement} from '../dom/text-source-element.js';
 
 const SCAN_RESOLUTION_EXCLUDED_LANGUAGES = new Set(['ja', 'zh', 'yue', 'ko']);
@@ -1629,11 +1629,20 @@ export class TextScanner extends EventDispatcher {
     _constrainTextSource(textSource, includeSelector, excludeSelector, layoutAwareScan) {
         let length = textSource.text().length;
 
+        // The selector predicate is not monotonic as the source shrinks, so a binary
+        // search would be unsafe; the source must still be shrunk one codepoint at a
+        // time. However, shrinking only removes trailing nodes, so most nodes are
+        // re-tested unchanged on every iteration. Cache each node's selector match
+        // result for the duration of this call so the (potentially expensive)
+        // `matches()` ancestor walk is performed at most once per node per selector.
+        const includeCache = includeSelector !== null ? new Map() : null;
+        const excludeCache = excludeSelector !== null ? new Map() : null;
+
         while (length > 0) {
             const nodes = textSource.getNodesInRange();
             if (
-                (includeSelector !== null && !everyNodeMatchesSelector(nodes, includeSelector)) ||
-                (excludeSelector !== null && anyNodeMatchesSelector(nodes, excludeSelector))
+                (includeSelector !== null && !everyNodeMatchesSelectorCached(nodes, includeSelector, includeCache)) ||
+                (excludeSelector !== null && anyNodeMatchesSelectorCached(nodes, excludeSelector, excludeCache))
             ) {
                 --length;
                 textSource.setEndOffset(length, false, layoutAwareScan);

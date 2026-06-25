@@ -265,13 +265,15 @@ export class Translator {
         /** @type {import('translation-internal').TermDictionaryEntry[]} */
         const dictionaryEntries = [];
         const ids = new Set();
+        /** @type {Map<number, number>} */
+        const idToIndex = new Map();
         for (const {databaseEntries, originalText, transformedText, deinflectedText, textProcessorRuleChainCandidates, inflectionRuleChainCandidates} of deinflections) {
             if (databaseEntries.length === 0) { continue; }
             originalTextLength = Math.max(originalTextLength, originalText.length);
             for (const databaseEntry of databaseEntries) {
                 const {id} = databaseEntry;
                 if (ids.has(id)) {
-                    const existingEntryInfo = this._findExistingEntry(dictionaryEntries, id);
+                    const existingEntryInfo = this._findExistingEntry(dictionaryEntries, idToIndex, id);
                     if (!existingEntryInfo) {
                         continue;
                     }
@@ -284,7 +286,11 @@ export class Translator {
                     }
                     if (transformedText.length > existingTransformedLength) {
                         if (originalText !== existingTransformedText) {
-                            dictionaryEntries.splice(existingIndex, 1, this._createTermDictionaryEntryFromDatabaseEntry(databaseEntry, originalText, transformedText, deinflectedText, textProcessorRuleChainCandidates, inflectionRuleChainCandidates, true, enabledDictionaryMap, tagAggregator, primaryReading));
+                            const replacementEntry = this._createTermDictionaryEntryFromDatabaseEntry(databaseEntry, originalText, transformedText, deinflectedText, textProcessorRuleChainCandidates, inflectionRuleChainCandidates, true, enabledDictionaryMap, tagAggregator, primaryReading);
+                            dictionaryEntries.splice(existingIndex, 1, replacementEntry);
+                            for (const definition of replacementEntry.definitions) {
+                                idToIndex.set(definition.id, existingIndex);
+                            }
                         }
                     } else {
                         this._mergeInflectionRuleChains(existingEntry, inflectionRuleChainCandidates);
@@ -292,8 +298,12 @@ export class Translator {
                     }
                 } else {
                     const dictionaryEntry = this._createTermDictionaryEntryFromDatabaseEntry(databaseEntry, originalText, transformedText, deinflectedText, textProcessorRuleChainCandidates, inflectionRuleChainCandidates, true, enabledDictionaryMap, tagAggregator, primaryReading);
+                    const index = dictionaryEntries.length;
                     dictionaryEntries.push(dictionaryEntry);
                     ids.add(id);
+                    for (const definition of dictionaryEntry.definitions) {
+                        idToIndex.set(definition.id, index);
+                    }
                 }
             }
         }
@@ -302,20 +312,20 @@ export class Translator {
 
     /**
      * @param {import('translation-internal').TermDictionaryEntry[]} dictionaryEntries
+     * @param {Map<number, number>} idToIndex
      * @param {number} id
      * @returns {{existingEntry: import('translation-internal').TermDictionaryEntry, existingIndex: number} | null}
      */
-    _findExistingEntry(dictionaryEntries, id) {
-        let existingIndex = null;
-        let existingEntry = null;
-        for (const [index, entry] of dictionaryEntries.entries()) {
-            if (entry.definitions.some((definition) => definition.id === id)) {
-                existingIndex = index;
-                existingEntry = entry;
-                return {existingEntry, existingIndex};
-            }
+    _findExistingEntry(dictionaryEntries, idToIndex, id) {
+        const existingIndex = idToIndex.get(id);
+        if (existingIndex === void 0) {
+            return null;
         }
-        return null;
+        const existingEntry = dictionaryEntries[existingIndex];
+        if (existingEntry === void 0) {
+            return null;
+        }
+        return {existingEntry, existingIndex};
     }
 
     /**

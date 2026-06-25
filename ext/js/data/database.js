@@ -612,8 +612,26 @@ export class Database {
     _readWriteTransaction(storeNames, resolve, reject) {
         const transaction = this.transaction(storeNames, 'readwrite', 'relaxed');
         transaction.onerror = (e) => reject(/** @type {IDBTransaction} */ (e.target).error);
-        transaction.onabort = () => reject(new Error('Transaction aborted'));
+        // TODO: When the abort is caused by a `QuotaExceededError`, adaptive chunk-size retry could be attempted here before rejecting.
+        transaction.onabort = () => reject(this._createTransactionAbortError(transaction.error));
         transaction.oncomplete = () => resolve();
         return transaction;
+    }
+
+    /**
+     * Creates an informative error describing why a transaction was aborted.
+     * IndexedDB exposes the underlying cause on `transaction.error` (a `DOMException`); its `name` and
+     * `message` are surfaced so quota-exceeded failures can be distinguished from generic aborts.
+     * @param {?DOMException} error The `transaction.error` value at the time of the abort, if any.
+     * @returns {Error}
+     */
+    _createTransactionAbortError(error) {
+        if (error === null) {
+            return new Error('Transaction aborted');
+        }
+        if (error.name === 'QuotaExceededError') {
+            return new Error('Storage quota exceeded; free up space or remove dictionaries and try again');
+        }
+        return new Error(`Transaction aborted (${error.name}): ${error.message}`);
     }
 }

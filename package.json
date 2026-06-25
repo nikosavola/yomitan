@@ -35,6 +35,7 @@
         "test:ts:test": "npx tsc --noEmit --project test/jsconfig.json",
         "test:ts:bench": "npx tsc --noEmit --project benches/jsconfig.json",
         "test:unit": "vitest run",
+        "test:coverage": "vitest run --coverage --exclude '**/language-transformer-cycles.test.js' --testTimeout=60000",
         "test:unit:write": "vitest run --config test/data/vitest.write.config.json",
         "test:unit:options": "vitest run --config test/data/vitest.options.config.json",
         "test:build": "node ./dev/bin/build.js --dryRun --all",

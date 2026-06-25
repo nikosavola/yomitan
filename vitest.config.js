@@ -32,5 +32,15 @@ export default defineConfig({
                 useAtomics: true,
             },
         },
+        coverage: {
+            provider: 'v8',
+            reporter: ['text-summary', 'lcov', 'html'],
+            reportsDirectory: 'test/coverage',
+            include: ['ext/js/**/*.js'],
+            exclude: [
+                'ext/lib/**',
+                'ext/js/**/*.d.ts',
+            ],
+        },
     },
 });

@@ -46,6 +46,24 @@ jobs:
       - name: Run ${{ matrix.name }} tests
         run: npm run ${{ matrix.test }}
 
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    if: github.event_name != 'merge_group'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+
+      - name: Run unit tests with coverage
+        run: npm run test:coverage
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v6
+        with:
+          name: coverage-report
+          path: test/coverage
+          if-no-files-found: error
+
   test-build:
     name: Test Build
     runs-on: ubuntu-latest

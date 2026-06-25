@@ -78,6 +78,8 @@ export class TextScanner extends EventDispatcher {
         /** @type {?string} */
         this._touchExcludeSelector = null;
         /** @type {?string} */
+        this._touchCombinedExcludeSelector = null;
+        /** @type {?string} */
         this._language = null;
         /** @type {?import('environment').Browser} */
         this._browser = browser;
@@ -206,6 +208,7 @@ export class TextScanner extends EventDispatcher {
 
     set excludeSelector(value) {
         this._excludeSelector = value;
+        this._updateTouchCombinedExcludeSelector();
     }
 
     /** @type {?string} */
@@ -215,6 +218,7 @@ export class TextScanner extends EventDispatcher {
 
     set touchEventExcludeSelector(value) {
         this._touchExcludeSelector = value;
+        this._updateTouchCombinedExcludeSelector();
     }
 
     /** @type {?string} */
@@ -1649,9 +1653,17 @@ export class TextScanner extends EventDispatcher {
      */
     _getExcludeSelectorForPointerType(pointerType) {
         if (pointerType === 'touch') {
-            return this._excludeSelector ? `${this._excludeSelector},${this.touchEventExcludeSelector}` : this.touchEventExcludeSelector;
+            return this._touchCombinedExcludeSelector;
         }
         return this._excludeSelector;
+    }
+
+    /**
+     * Precomputes the exclude selector used for touch pointer events so it is not
+     * rebuilt on every touch event in {@link _getExcludeSelectorForPointerType}.
+     */
+    _updateTouchCombinedExcludeSelector() {
+        this._touchCombinedExcludeSelector = this._excludeSelector ? `${this._excludeSelector},${this._touchExcludeSelector}` : this._touchExcludeSelector;
     }
 
     /**

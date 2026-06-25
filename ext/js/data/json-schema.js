@@ -36,10 +36,10 @@ export class JsonSchemaError extends Error {
     }
 
     /** @type {unknown|undefined} */
-    get value() { return this._valueStack.length > 0 ? this._valueStack[this._valueStack.length - 1].value : void 0; }
+    get value() { return this._valueStack.length > 0 ? this._valueStack[this._valueStack.length - 1]?.value : void 0; }
 
     /** @type {import('ext/json-schema').Schema|import('ext/json-schema').Schema[]|undefined} */
-    get schema() { return this._schemaStack.length > 0 ? this._schemaStack[this._schemaStack.length - 1].schema : void 0; }
+    get schema() { return this._schemaStack.length > 0 ? this._schemaStack[this._schemaStack.length - 1]?.schema : void 0; }
 
     /** @type {import('ext/json-schema').ValueStackItem[]} */
     get valueStack() { return this._valueStack; }
@@ -228,9 +228,12 @@ export class JsonSchema {
     /**
      * @param {number} index
      * @returns {import('ext/json-schema').ValueStackItem}
+     * @throws {Error}
      */
     getValueStackItem(index) {
-        const {value, path} = this._valueStack[index + 1];
+        const item = this._valueStack[index + 1];
+        if (typeof item === 'undefined') { throw new Error(`Invalid value stack index: ${index}`); }
+        const {value, path} = item;
         return {value, path};
     }
 
@@ -244,9 +247,12 @@ export class JsonSchema {
     /**
      * @param {number} index
      * @returns {import('ext/json-schema').SchemaStackItem}
+     * @throws {Error}
      */
     getSchemaStackItem(index) {
-        const {schema, path} = this._schemaStack[index + 1];
+        const item = this._schemaStack[index + 1];
+        if (typeof item === 'undefined') { throw new Error(`Invalid schema stack index: ${index}`); }
+        const {schema, path} = item;
         return {schema, path};
     }
 
@@ -699,6 +705,7 @@ export class JsonSchema {
         try {
             for (let i = 0, ii = subSchemas.length; i < ii; ++i) {
                 const subSchema = subSchemas[i];
+                if (typeof subSchema === 'undefined') { continue; }
                 this._schemaPush(subSchema, i);
                 try {
                     this._validate(subSchema, value);
@@ -723,6 +730,7 @@ export class JsonSchema {
         try {
             for (let i = 0, ii = subSchemas.length; i < ii; ++i) {
                 const subSchema = subSchemas[i];
+                if (typeof subSchema === 'undefined') { continue; }
                 this._schemaPush(subSchema, i);
                 try {
                     this._validate(subSchema, value);
@@ -753,6 +761,7 @@ export class JsonSchema {
             let count = 0;
             for (let i = 0, ii = subSchemas.length; i < ii; ++i) {
                 const subSchema = subSchemas[i];
+                if (typeof subSchema === 'undefined') { continue; }
                 this._schemaPush(subSchema, i);
                 try {
                     this._validate(subSchema, value);
@@ -987,6 +996,7 @@ export class JsonSchema {
 
         for (let i = 0; i < length; ++i) {
             const property = properties[i];
+            if (typeof property === 'undefined') { continue; }
             const {schema: propertySchema, stack} = this._getObjectPropertySchemaInfo(schema, property);
             if (propertySchema === false) {
                 throw this._createError(`No schema found for ${property}`);

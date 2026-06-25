@@ -54,7 +54,9 @@ export class LanguageTransformer {
             /** @type {import('language-transformer-internal').Rule[]} */
             const rules2 = [];
             for (let j = 0, jj = rules.length; j < jj; ++j) {
-                const {type, isInflected, deinflect, conditionsIn, conditionsOut} = rules[j];
+                const rule = rules[j];
+                if (typeof rule === 'undefined') { continue; }
+                const {type, isInflected, deinflect, conditionsIn, conditionsOut} = rule;
                 const conditionFlagsIn = this._getConditionFlagsStrict(conditionFlagsMap, conditionsIn);
                 if (conditionFlagsIn === null) { throw new Error(`Invalid conditionsIn for transform ${transformId}.rules[${j}]`); }
                 const conditionFlagsOut = this._getConditionFlagsStrict(conditionFlagsMap, conditionsOut);
@@ -118,13 +120,16 @@ export class LanguageTransformer {
     transform(sourceText) {
         const results = [LanguageTransformer.createTransformedText(sourceText, 0, [])];
         for (let i = 0; i < results.length; ++i) {
-            const {text, conditions, trace} = results[i];
+            const result = results[i];
+            if (typeof result === 'undefined') { continue; }
+            const {text, conditions, trace} = result;
             for (const transform of this._transforms) {
                 if (!transform.heuristic.test(text)) { continue; }
 
                 const {id, rules} = transform;
                 for (let j = 0, jj = rules.length; j < jj; ++j) {
                     const rule = rules[j];
+                    if (typeof rule === 'undefined') { continue; }
                     if (!LanguageTransformer.conditionsMatch(conditions, rule.conditionsIn)) { continue; }
                     const {isInflected, deinflect} = rule;
                     if (!isInflected.test(text)) { continue; }

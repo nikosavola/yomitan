@@ -142,6 +142,7 @@ for (let i = 0, ii = kana.length; i < ii; i += 3) {
     const character = kana[i];
     const dakuten = kana[i + 1];
     const handakuten = kana[i + 2];
+    if (typeof character === 'undefined' || typeof dakuten === 'undefined' || typeof handakuten === 'undefined') { continue; }
     DIACRITIC_MAPPING.set(dakuten, {character, type: 'dakuten'});
     if (handakuten !== '-') {
         DIACRITIC_MAPPING.set(handakuten, {character, type: 'handakuten'});
@@ -185,7 +186,9 @@ function segmentizeFurigana(reading, readingNormalized, groups, groupsStart) {
         return reading.length === 0 ? [] : null;
     }
 
+    // `groupCount > 0` (checked above) guarantees `groupsStart` is in-bounds
     const group = groups[groupsStart];
+    if (typeof group === 'undefined') { return null; }
     const {isKana, text} = group;
     const textLength = text.length;
     if (isKana) {
@@ -366,6 +369,8 @@ export function isMoraPitchHigh(moraIndex, pitchAccentValue) {
  */
 export function getPitchCategory(text, pitchAccentValue, isVerbOrAdjective) {
     const pitchAccentDownstepPosition = typeof pitchAccentValue === 'string' ? getDownstepPositions(pitchAccentValue)[0] : pitchAccentValue;
+    // An empty downstep list yields `undefined`, which matches none of the categories below
+    if (typeof pitchAccentDownstepPosition === 'undefined') { return null; }
     if (pitchAccentDownstepPosition === 0) {
         return 'heiban';
     }
@@ -450,7 +455,8 @@ export function convertKatakanaToHiragana(text, keepProlongedSoundMarks = false)
                 break;
             case KANA_PROLONGED_SOUND_MARK_CODE_POINT:
                 if (!keepProlongedSoundMarks && result.length > 0) {
-                    const char2 = getProlongedHiragana(result[result.length - 1]);
+                    const previousCharacter = result[result.length - 1];
+                    const char2 = typeof previousCharacter === 'undefined' ? null : getProlongedHiragana(previousCharacter);
                     if (char2 !== null) { char = char2; }
                 }
                 break;
@@ -510,7 +516,9 @@ export function convertFullWidthAlphanumericToNormal(text) {
     let result = '';
     const length = text.length;
     for (let i = 0; i < length; i++) {
-        let c = /** @type {number} */ (text[i].codePointAt(0));
+        const character = text[i];
+        if (typeof character === 'undefined') { continue; }
+        let c = /** @type {number} */ (character.codePointAt(0));
         if (c >= 0xff10 && c <= 0xff19) { // ['０', '９']
             c -= 0xff10 - 0x30; // 0x30 = '0'
         } else if (c >= 0xff21 && c <= 0xff3a) { // ['Ａ', 'Ｚ']
@@ -534,6 +542,7 @@ export function convertHalfWidthKanaToFullWidth(text) {
     // the relevant characters are represented with a single UTF-16 character code.
     for (let i = 0, ii = text.length; i < ii; ++i) {
         const c = text[i];
+        if (typeof c === 'undefined') { continue; }
         const mapping = HALFWIDTH_KATAKANA_MAPPING.get(c);
         if (typeof mapping !== 'string') {
             result += c;
@@ -611,14 +620,16 @@ export function normalizeCombiningCharacters(text) {
     // Ignoring the first character is intentional, it cannot combine with anything
     while (i > 0) {
         if (text[i] === '\u3099') {
-            const dakutenCombinee = text[i - 1].codePointAt(0);
+            // `i > 0` (loop condition) guarantees `text[i - 1]` is in-bounds
+            const dakutenCombinee = text[i - 1]?.codePointAt(0);
             if (dakutenCombinee && dakutenAllowed(dakutenCombinee)) {
                 result = String.fromCodePoint(dakutenCombinee + 1) + result;
                 i -= 2;
                 continue;
             }
         } else if (text[i] === '\u309A') {
-            const handakutenCombinee = text[i - 1].codePointAt(0);
+            // `i > 0` (loop condition) guarantees `text[i - 1]` is in-bounds
+            const handakutenCombinee = text[i - 1]?.codePointAt(0);
             if (handakutenCombinee && handakutenAllowed(handakutenCombinee)) {
                 result = String.fromCodePoint(handakutenCombinee + 2) + result;
                 i -= 2;
@@ -642,8 +653,10 @@ export function normalizeCombiningCharacters(text) {
 export function normalizeCJKCompatibilityCharacters(text) {
     let result = '';
     for (let i = 0; i < text.length; i++) {
-        const codePoint = text[i].codePointAt(0);
-        result += codePoint && isCodePointInRange(codePoint, CJK_COMPATIBILITY) ? text[i].normalize('NFKD') : text[i];
+        const character = text[i];
+        if (typeof character === 'undefined') { continue; }
+        const codePoint = character.codePointAt(0);
+        result += codePoint && isCodePointInRange(codePoint, CJK_COMPATIBILITY) ? character.normalize('NFKD') : character;
     }
     return result;
 }
@@ -741,9 +754,10 @@ export function distributeFuriganaInflected(term, reading, source) {
     if (stemLength < source.length) {
         const remainder = source.substring(stemLength);
         const segmentCount = segments.length;
-        if (segmentCount > 0 && segments[segmentCount - 1].reading.length === 0) {
+        const lastSegment = segmentCount > 0 ? segments[segmentCount - 1] : void 0;
+        if (typeof lastSegment !== 'undefined' && lastSegment.reading.length === 0) {
             // Append to the last segment if it has an empty reading
-            segments[segmentCount - 1].text += remainder;
+            lastSegment.text += remainder;
         } else {
             // Otherwise, create a new segment
             segments.push(createFuriganaSegment(remainder, ''));
@@ -794,6 +808,7 @@ export function collapseEmphaticSequences(text, fullCollapse) {
 
     for (let i = left; i <= right; ++i) {
         const char = text[i];
+        if (typeof char === 'undefined') { continue; }
         const codePoint = /** @type {number} */ (char.codePointAt(0));
         if (isEmphaticCodePoint(codePoint)) {
             if (currentCollapsedCodePoint !== codePoint) {

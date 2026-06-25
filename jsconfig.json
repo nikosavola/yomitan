@@ -8,12 +8,15 @@
         "strictNullChecks": true,
         "noImplicitAny": true,
         "strictPropertyInitialization": true,
-        "suppressImplicitAnyIndexErrors": false,
         "skipLibCheck": true,
         "baseUrl": ".",
         "paths": {
-            "*": ["./types/ext/*"],
-            "ext/json-schema": ["./types/ext/json-schema"]
+            "*": [
+                "./types/ext/*"
+            ],
+            "ext/json-schema": [
+                "./types/ext/json-schema"
+            ]
         },
         "types": [
             "chrome",
@@ -31,7 +34,8 @@
             "DOM",
             "DOM.Iterable",
             "WebWorker"
-        ]
+        ],
+        "noUncheckedIndexedAccess": true
     },
     "include": [
         "ext/**/*.js",

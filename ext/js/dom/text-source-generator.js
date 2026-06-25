@@ -80,7 +80,8 @@ export class TextSourceGenerator {
         let quoteStack = [];
         for (; cursorStart > 0; --cursorStart) {
             // Check if the previous character should be included.
-            let c = text[cursorStart - 1];
+            // `cursorStart > 0` guarantees `cursorStart - 1` is in-bounds; `?? ''` only satisfies the type checker.
+            let c = text[cursorStart - 1] ?? '';
             if (c === '\n' && terminateAtNewlines) { break; }
 
             if (quoteStack.length === 0) {
@@ -90,7 +91,7 @@ export class TextSourceGenerator {
                     while (terminatorInfo[0] && cursorStart > 0) {
                         --cursorStart;
                         if (cursorStart === 0) { break; }
-                        c = text[cursorStart - 1];
+                        c = text[cursorStart - 1] ?? '';
                         terminatorInfo = terminatorMap.get(c);
                         if (typeof terminatorInfo === 'undefined') { break; }
                     }
@@ -105,7 +106,7 @@ export class TextSourceGenerator {
                     while (quoteInfo[1] && cursorStart > 0) {
                         --cursorStart;
                         if (cursorStart === 0) { break; }
-                        c = text[cursorStart - 1];
+                        c = text[cursorStart - 1] ?? '';
                         quoteInfo = forwardQuoteMap.get(c);
                         if (typeof quoteInfo === 'undefined') { break; }
                     }
@@ -126,7 +127,8 @@ export class TextSourceGenerator {
         quoteStack = [];
         for (; cursorEnd < textLength; ++cursorEnd) {
             // Check if the following character should be included.
-            let c = text[cursorEnd];
+            // `cursorEnd < textLength` guarantees `cursorEnd` is in-bounds; `?? ''` only satisfies the type checker.
+            let c = text[cursorEnd] ?? '';
             if (c === '\n' && terminateAtNewlines) { break; }
 
             if (quoteStack.length === 0) {
@@ -136,7 +138,7 @@ export class TextSourceGenerator {
                     while (terminatorInfo[1] && cursorEnd < textLength) {
                         ++cursorEnd;
                         if (cursorEnd === textLength) { break; }
-                        c = text[cursorEnd];
+                        c = text[cursorEnd] ?? '';
                         terminatorInfo = terminatorMap.get(c);
                         if (typeof terminatorInfo === 'undefined') { break; }
                     }
@@ -151,7 +153,7 @@ export class TextSourceGenerator {
                     while (quoteInfo[1] && cursorEnd < textLength) {
                         ++cursorEnd;
                         if (cursorEnd === textLength) { break; }
-                        c = text[cursorEnd];
+                        c = text[cursorEnd] ?? '';
                         quoteInfo = forwardQuoteMap.get(c);
                         if (typeof quoteInfo === 'undefined') { break; }
                     }
@@ -169,8 +171,9 @@ export class TextSourceGenerator {
         }
 
         // Trim whitespace
-        for (; cursorStart < startLength && this._isWhitespace(text[cursorStart]); ++cursorStart) { /* NOP */ }
-        for (; cursorEnd > textEndAnchor && this._isWhitespace(text[cursorEnd - 1]); --cursorEnd) { /* NOP */ }
+        // Loop conditions guarantee the indices are in-bounds; `?? ''` only satisfies the type checker.
+        for (; cursorStart < startLength && this._isWhitespace(text[cursorStart] ?? ''); ++cursorStart) { /* NOP */ }
+        for (; cursorEnd > textEndAnchor && this._isWhitespace(text[cursorEnd - 1] ?? ''); --cursorEnd) { /* NOP */ }
 
         // Result
         return {
@@ -197,8 +200,8 @@ export class TextSourceGenerator {
         let imposterContainer = null;
         /** @type {?Element} */
         let imposterSourceElement = null;
-        if (elements.length > 0) {
-            const element = elements[0];
+        const element = elements.length > 0 ? elements[0] : void 0;
+        if (typeof element !== 'undefined') {
             switch (element.nodeName.toUpperCase()) {
                 case 'IMG':
                 case 'BUTTON':
@@ -287,6 +290,7 @@ export class TextSourceGenerator {
 
         for (let i = 0, ii = elementStyle.length; i < ii; ++i) {
             const property = elementStyle[i];
+            if (typeof property === 'undefined') { continue; }
             this._setImposterStyle(imposterStyle, property, elementStyle.getPropertyValue(property));
         }
         this._setImposterStyle(imposterStyle, 'position', 'absolute');
@@ -619,7 +623,9 @@ export class TextSourceGenerator {
                 return -1;
             }
 
+            // `i < elements.length` (checked above) guarantees this index is in-bounds
             const element = elements[i++];
+            if (typeof element === 'undefined') { continue; }
             if (this._isElementTransparent(element)) {
                 if (element instanceof HTMLElement) {
                     this._recordPreviousStyle(previousStyles, element);

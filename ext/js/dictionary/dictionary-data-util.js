@@ -31,7 +31,9 @@ export function groupTermTags(dictionaryEntry) {
     const resultsIndexMap = new Map();
     const results = [];
     for (let i = 0; i < headwordCount; ++i) {
-        const {tags} = headwords[i];
+        const headword = headwords[i];
+        if (typeof headword === 'undefined') { continue; }
+        const {tags} = headword;
         for (const tag of tags) {
             if (uniqueCheck) {
                 const {name, category, content, dictionaries} = tag;
@@ -39,7 +41,9 @@ export function groupTermTags(dictionaryEntry) {
                 const index = resultsIndexMap.get(key);
                 if (typeof index !== 'undefined') {
                     const existingItem = results[index];
-                    existingItem.headwordIndices.push(i);
+                    if (typeof existingItem !== 'undefined') {
+                        existingItem.headwordIndices.push(i);
+                    }
                     continue;
                 }
                 resultsIndexMap.set(key, results.length);
@@ -65,7 +69,9 @@ export function groupTermFrequencies(dictionaryEntry, dictionaryInfo) {
     /** @type {Map<string, string>} */
     const aliasMap = new Map();
     for (const {headwordIndex, dictionary, dictionaryAlias, hasReading, frequency, displayValue} of sourceFrequencies) {
-        const {term, reading} = headwords[headwordIndex];
+        const headword = headwords[headwordIndex];
+        if (typeof headword === 'undefined') { continue; }
+        const {term, reading} = headword;
 
         let map2 = map1.get(dictionary);
         if (typeof map2 === 'undefined') {
@@ -106,10 +112,12 @@ export function groupTermFrequencies(dictionaryEntry, dictionaryInfo) {
 
     const averageFrequencies = [];
     for (let i = 0; i < dictionaryEntry.headwords.length; i++) {
+        const headword = dictionaryEntry.headwords[i];
+        if (typeof headword === 'undefined') { continue; }
         const averageFrequency = getFrequencyHarmonic(dictionaryEntry, i, null);
         averageFrequencies.push({
-            term: dictionaryEntry.headwords[i].term,
-            reading: dictionaryEntry.headwords[i].reading,
+            term: headword.term,
+            reading: headword.reading,
             values: [{
                 frequency: averageFrequency,
                 displayValue: averageFrequency.toString(),
@@ -191,7 +199,9 @@ export function getGroupedPronunciations(dictionaryEntry) {
     /** @type {Map<string, import('dictionary-data-util').GroupedPronunciationInternal[]>} */
     const groupedPronunciationsMap = new Map();
     for (const {headwordIndex, dictionary, dictionaryAlias, pronunciations} of termPronunciations) {
-        const {term, reading} = headwords[headwordIndex];
+        const headword = headwords[headwordIndex];
+        if (typeof headword === 'undefined') { continue; }
+        const {term, reading} = headword;
         let dictionaryGroupedPronunciationList = groupedPronunciationsMap.get(dictionary);
         if (typeof dictionaryGroupedPronunciationList === 'undefined') {
             dictionaryGroupedPronunciationList = [];
@@ -290,7 +300,9 @@ export function getDisambiguations(headwords, headwordIndices, allTermsSet, allR
     /** @type {Set<string>} */
     const readings = new Set();
     for (const headwordIndex of headwordIndices) {
-        const {term, reading} = headwords[headwordIndex];
+        const headword = headwords[headwordIndex];
+        if (typeof headword === 'undefined') { continue; }
+        const {term, reading} = headword;
         terms.add(term);
         readings.add(reading);
     }
@@ -361,8 +373,12 @@ export function compareRevisions(current, latest) {
     }
 
     for (let i = 0; i < currentParts.length; i++) {
-        if (currentParts[i] !== latestParts[i]) {
-            return currentParts[i] < latestParts[i];
+        // `currentParts` and `latestParts` have equal length (checked above), so both are in-bounds here
+        const currentPart = currentParts[i];
+        const latestPart = latestParts[i];
+        if (typeof currentPart === 'undefined' || typeof latestPart === 'undefined') { continue; }
+        if (currentPart !== latestPart) {
+            return currentPart < latestPart;
         }
     }
 
@@ -443,8 +459,10 @@ function areTagListsEqual(tagList1, tagList2) {
     if (tagList2.length !== ii) { return false; }
 
     for (let i = 0; i < ii; ++i) {
+        // Both lists have length `ii` (checked above), so both indices are in-bounds here
         const tag1 = tagList1[i];
         const tag2 = tagList2[i];
+        if (typeof tag1 === 'undefined' || typeof tag2 === 'undefined') { return false; }
         if (tag1.name !== tag2.name || !areArraysEqual(tag1.dictionaries, tag2.dictionaries)) {
             return false;
         }

@@ -41,6 +41,15 @@ const compat = new FlatCompat({
     allConfig: js.configs.all,
 });
 
+// NOTE: `eslint-plugin-header` is unmaintained, but no drop-in replacement is currently available.
+// The maintained successor `eslint-plugin-headers` cannot faithfully reproduce our header policy:
+// it matches a fixed-line `content` template and only supports regex `patterns` substituted at
+// within-line `(name)` placeholders. It has no way to mark an ENTIRE line as optional, which our
+// header requires — the second "Yomichan Authors" copyright line is present in some source files
+// and absent in others (and both lines have variable year ranges). Migrating would force editing
+// every source-file header to a single uniform template, changing the header policy. Until an
+// ESLint-compatible plugin supports optional whole-line / full-regex header patterns, we keep
+// `eslint-plugin-header` and the schema workaround below.
 // @ts-expect-error - This is a workaround https://github.com/Stuk/eslint-plugin-header/issues/57
 header.rules.header.meta.schema = false;
 
@@ -75,7 +84,7 @@ export default [
     ...compat.extends(
         'eslint:recommended',
         'plugin:jsonc/recommended-with-json',
-        'plugin:eslint-comments/recommended',
+        'plugin:@eslint-community/eslint-comments/recommended',
     ),
     {
         plugins: {
@@ -521,7 +530,7 @@ export default [
                 allowAllPropertiesOnSameLine: true,
             }],
 
-            'eslint-comments/no-unused-disable': 'error',
+            '@eslint-community/eslint-comments/no-unused-disable': 'error',
             'unused-imports/no-unused-imports': 'error',
             'import/extensions': ['error', 'ignorePackages'],
 
